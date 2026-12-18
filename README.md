@@ -29,15 +29,16 @@
 
 ## 安装
 
-三种方式任选其一（安装后请完全退出并重启 IINA）：
+以下方式任选其一（安装后请完全退出并重启 IINA）：
 
-1. **从 GitHub 安装**：IINA → 设置 → 插件 → Install from GitHub，输入 `tmdarc/iina-onedrive`。
-2. **本地打包安装**：克隆本仓库后，在仓库目录执行：
+1. **下载预编译包（推荐）**：到 [Releases](https://github.com/tmdarc/iina-onedrive/releases) 下载最新的 `iina-onedrive-stream-<版本>.iinaplgz`，双击后按 IINA 提示安装并启用。
+2. **从 GitHub 安装**：IINA → 设置 → 插件 → Install from GitHub，输入 `tmdarc/iina-onedrive`。
+3. **本地打包安装**：克隆本仓库后，在仓库目录执行：
    ```sh
    /Applications/IINA.app/Contents/MacOS/iina-plugin pack .
    ```
    然后双击生成的 `.iinaplgz` 文件按提示安装并启用。
-3. **开发模式**：克隆后在仓库目录执行 `iina-plugin link .`，再到 IINA「设置 → 插件」里勾选启用。
+4. **开发模式**：克隆后在仓库目录执行 `iina-plugin link .`，再到 IINA「设置 → 插件」里勾选启用。
 
 ## 使用
 

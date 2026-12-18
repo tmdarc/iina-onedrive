@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OneDrive Stream</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f5f7;
+      --panel: #ffffff;
+      --text: #1d1d1f;
+      --text-secondary: #6e6e73;
+      --border: rgba(0, 0, 0, 0.1);
+      --hover: rgba(0, 0, 0, 0.045);
+      --accent: #007aff;
+      --accent-text: #ffffff;
+      --danger: #d70015;
+      --danger-bg: rgba(255, 59, 48, 0.1);
+      --ok: #248a3d;
+      --ok-bg: rgba(52, 199, 89, 0.12);
+      --info-bg: rgba(0, 122, 255, 0.08);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 14px rgba(0, 0, 0, 0.05);
+      --seg-bg: rgba(127, 127, 127, 0.16);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1e1e1e;
+        --panel: #2a2a2c;
+        --text: #f5f5f7;
+        --text-secondary: #a1a1a6;
+        --border: rgba(255, 255, 255, 0.12);
+        --hover: rgba(255, 255, 255, 0.07);
+        --accent: #0a84ff;
+        --danger: #ff6961;
+        --danger-bg: rgba(255, 105, 97, 0.14);
+        --ok: #4cd964;
+        --ok-bg: rgba(76, 217, 100, 0.14);
+        --info-bg: rgba(10, 132, 255, 0.14);
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.25);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .hidden { display: none !important; }
+    header { padding: 16px 20px 8px; }
+    .title-row { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; flex: none;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; border-radius: 10px;
+      background: linear-gradient(135deg, #3aa0ff, #0a64e0);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(10, 100, 224, 0.35);
+    }
+    h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: 0.1px; }
+    .subtitle { margin: 2px 0 0; font-size: 12px; color: var(--text-secondary); }
+    .tabs {
+      display: inline-flex;
+      margin-top: 12px;
+      padding: 2px;
+      border-radius: 9px;
+      background: var(--seg-bg);
+    }
+    .tab {
+      border-radius: 7px;
+      padding: 5px 14px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      background: transparent;
+    }
+    .tab.active {
+      background: var(--panel);
+      color: var(--text);
+      font-weight: 500;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+    }
+    main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 20px 6px; }
+    #panel-drive, #panel-share { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .link-bar { display: flex; gap: 8px; }
+    #link-input, .account-select {
+      flex: 1; min-width: 0;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      outline: none;
+    }
+    .account-select { flex: none; max-width: 180px; padding: 6px 8px; font-size: 12.5px; }
+    #link-input:focus, .account-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.25); }
+    button {
+      font: inherit;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      color: var(--text);
+      background: transparent;
+      transition: background 0.12s ease, opacity 0.12s ease;
+      white-space: nowrap;
+    }
+    button.primary { background: var(--accent); color: var(--accent-text); font-weight: 500; }
+    button.primary:hover { opacity: 0.9; }
+    button.ghost { border: 1px solid var(--border); background: var(--panel); }
+    button.ghost:hover { background: var(--hover); }
+    button.tiny { padding: 4px 9px; font-size: 12px; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .drive-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .quota { flex: 1; min-width: 0; font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status {
+      display: flex; align-items: center; gap: 8px;
+      margin-top: 8px; padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      background: var(--info-bg);
+      word-break: break-word;
+    }
+    .status .status-text { flex: 1; min-width: 0; }
+    .status.error { background: var(--danger-bg); color: var(--danger); }
+    .status.ok { background: var(--ok-bg); color: var(--ok); }
+    .status.loading { color: var(--text-secondary); }
+    .spinner {
+      width: 12px; height: 12px; flex: none;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .result { margin-top: 10px; flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 6px; }
+    .card {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px;
+      background: var(--panel);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+    .file-icon { font-size: 26px; flex: none; }
+    .file-info { flex: 1; min-width: 0; }
+    .file-name { font-size: 14px; font-weight: 600; word-break: break-all; }
+    .file-meta { margin-top: 2px; font-size: 12px; color: var(--text-secondary); line-height: 1.55; }
+    .play-btn { flex: none; padding: 8px 16px; }
+    .note { margin: 10px 2px 0; font-size: 12px; color: var(--text-secondary); line-height: 1.55; }
+    .login-card { align-items: flex-start; }
+    .login-card .file-meta { margin-top: 4px; }
+    .login-card > button { flex: none; margin-left: auto; align-self: center; }
+    .steps { margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-secondary); line-height: 1.75; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: var(--hover);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11.5px;
+    }
+    .folder-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 2px 8px; }
+    .folder-head h2 {
+      margin: 0; font-size: 14px; font-weight: 600;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .crumbs { justify-content: flex-start; flex-wrap: wrap; gap: 3px; }
+    .crumb {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      max-width: 230px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .crumb:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+    .crumb.current { color: var(--text); font-weight: 600; }
+    .crumb-sep { color: var(--text-secondary); font-size: 12px; align-self: center; }
+    .list {
+      background: var(--panel);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .row {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 0;
+      text-align: left;
+      background: transparent;
+      color: var(--text);
+    }
+    .row + .row { border-top: 1px solid var(--border); }
+    .row:hover { background: var(--hover); }
+    .row-static { cursor: default; opacity: 0.72; }
+    .row-static:hover { background: transparent; }
+    .row-icon { flex: none; width: 20px; text-align: center; font-size: 15px; }
+    .row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-meta { flex: none; font-size: 11.5px; color: var(--text-secondary); }
+    .row-play { flex: none; color: var(--accent); font-size: 11px; padding-left: 4px; }
+    .empty { padding: 26px 12px; text-align: center; color: var(--text-secondary); background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); }
+    .more-btn { display: block; margin: 10px auto 0; font-size: 12.5px; }
+    footer { padding: 10px 20px 14px; font-size: 11.5px; color: var(--text-secondary); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-row">
+      <div class="logo" aria-hidden="true">☁</div>
+      <div>
+        <h1>OneDrive Stream</h1>
+        <p class="subtitle">浏览你的 OneDrive 网盘并直接流式播放，或粘贴分享链接</p>
+      </div>
+    </div>
+    <div class="tabs">
+      <button type="button" class="tab active" id="tab-drive">我的 OneDrive</button>
+      <button type="button" class="tab" id="tab-share">分享链接</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Own OneDrive -->
+    <section id="panel-drive">
+      <div id="drive-bar" class="drive-bar hidden">
+        <select id="account-select" class="account-select" title="OneDrive 账号"></select>
+        <span id="quota-text" class="quota"></span>
+        <button id="refresh-btn" type="button" class="ghost tiny">刷新</button>
+        <button id="add-account-btn" type="button" class="ghost tiny" title="登录另一个 OneDrive 账号">＋账号</button>
+      </div>
+      <div id="drive-status" class="status hidden"></div>
+      <div id="drive-result" class="result hidden"></div>
+    </section>
+
+    <!-- Share links -->
+    <section id="panel-share" class="hidden">
+      <form id="link-form" class="link-bar" autocomplete="off">
+        <input id="link-input" type="text" placeholder="粘贴 OneDrive 分享链接，例如 https://1drv.ms/v/s!…" spellcheck="false">
+        <button id="open-btn" type="submit" class="primary">打开</button>
+      </form>
+      <div id="share-status" class="status hidden"></div>
+      <div id="share-result" class="result hidden"></div>
+    </section>
+  </main>
+
+  <footer id="footer-hint"></footer>
+
+  <script>
+    (function () {
+      function $(id) { return document.getElementById(id); }
+
+      /* ------------------------------- helpers ------------------------------- */
+
+      function formatSize(bytes) {
+        var n = Number(bytes) || 0;
+        if (n <= 0) return "";
+        var units = ["B", "KB", "MB", "GB", "TB"];
+        var v = n, i = 0;
+        while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+        var text = i === 0 ? String(v) : v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2);
+        return text + " " + units[i];
+      }
+
+      function setStatusEl(el, text, kind) {
+        el.className = "status" + (kind ? " " + kind : "") + (text ? "" : " hidden");
+        el.innerHTML = "";
+        if (!text) return;
+        if (kind === "loading") {
+          var sp = document.createElement("span");
+          sp.className = "spinner";
+          el.appendChild(sp);
+        }
+        var span = document.createElement("span");
+        span.className = "status-text";
+        span.textContent = text;
+        el.appendChild(span);
+      }
+
+      var state = { pendingPlaySource: null };
+
+      /* --------------------------------- tabs --------------------------------- */
+
+      function switchTab(name) {
+        $("tab-drive").classList.toggle("active", name === "drive");
+        $("tab-share").classList.toggle("active", name === "share");
+        $("panel-drive").classList.toggle("hidden", name !== "drive");
+        $("panel-share").classList.toggle("hidden", name !== "share");
+        $("footer-hint").textContent = name === "drive"
+          ? "提示：点击文件夹进入；点击视频、音频或图片文件即可在 IINA 中播放，支持拖动进度。"
+          : "提示：也可以复制分享链接后，在 IINA 里用「打开 URL…」或直接拖进窗口播放。个人版链接请确保共享权限为“任何拥有链接的人都可以查看”。";
+      }
+      $("tab-drive").addEventListener("click", function () { switchTab("drive"); });
+      $("tab-share").addEventListener("click", function () { switchTab("share"); });
+
+      /* ============================ 我的 OneDrive ============================ */
+
+      var drive = {
+        busy: false,
+        rcloneFound: null,
+        accounts: [],
+        active: null,
+        quota: null,
+        ownerName: "",
+        stack: [{ id: null, name: "我的 OneDrive" }],
+        lastGoodStack: [{ id: null, name: "我的 OneDrive" }],
+        children: [],
+        nextLink: null,
+        login: { running: false, message: "", authUrl: "" }
+      };
+      var driveBar = $("drive-bar");
+      var accountSelect = $("account-select");
+      var quotaText = $("quota-text");
+      var driveStatus = $("drive-status");
+      var driveResult = $("drive-result");
+
+      function setDriveBusy(b) {
+        drive.busy = b;
+        $("refresh-btn").disabled = b;
+        $("add-account-btn").disabled = b;
+        accountSelect.disabled = b;
+      }
+      function setDriveStatus(text, kind) { setStatusEl(driveStatus, text, kind); }
+      function clearDriveResult() { driveResult.innerHTML = ""; driveResult.className = "result hidden"; }
+
+      function updateQuotaText() {
+        var parts = [];
+        if (drive.ownerName) parts.push(drive.ownerName);
+        var q = drive.quota;
+        if (q && q.total) parts.push("已用 " + formatSize(q.used) + " / " + formatSize(q.total));
+        quotaText.textContent = parts.join(" · ");
+      }
+
+      function renderAccountBar() {
+        if (!drive.accounts.length) {
+          driveBar.classList.add("hidden");
+          return;
+        }
+        driveBar.classList.remove("hidden");
+        accountSelect.innerHTML = "";
+        drive.accounts.forEach(function (a) {
+          var opt = document.createElement("option");
+          opt.value = a.name;
+          opt.textContent = a.name;
+          if (a.name === drive.active) opt.selected = true;
+          accountSelect.appendChild(opt);
+        });
+        updateQuotaText();
+      }
+
+      function requestDriveInit(remote) {
+        setDriveBusy(true);
+        setDriveStatus("正在读取 OneDrive 账号…", "loading");
+        clearDriveResult();
+        iina.postMessage("driveInit", remote ? { remote: remote } : {});
+      }
+
+      function requestDriveList(itemId, name, append, nextLink) {
+        if (!drive.active) return;
+        setDriveBusy(true);
+        setDriveStatus(append ? "正在加载更多…" : "正在加载文件夹…", "loading");
+        if (!append) clearDriveResult();
+        iina.postMessage("driveList", {
+          remote: drive.active,
+          itemId: itemId,
+          name: name || "",
+          append: !!append,
+          nextLink: nextLink || null
+        });
+      }
+
+      function renderDriveFolder() {
+        clearDriveResult();
+
+        var head = document.createElement("div");
+        head.className = "folder-head crumbs";
+        drive.stack.forEach(function (seg, idx) {
+          if (idx > 0) {
+            var sep = document.createElement("span");
+            sep.className = "crumb-sep";
+            sep.textContent = "›";
+            head.appendChild(sep);
+          }
+          var isLast = idx === drive.stack.length - 1;
+          var el = document.createElement("button");
+          el.type = "button";
+          el.className = "crumb" + (isLast ? " current" : "");
+          el.textContent = seg.name;
+          if (isLast) {
+            el.disabled = true;
+          } else {
+            el.addEventListener("click", function () {
+              if (drive.busy) return;
+              drive.stack = drive.stack.slice(0, idx + 1);
+              requestDriveList(seg.id, seg.name, false);
+            });
+          }
+          head.appendChild(el);
+        });
+        driveResult.appendChild(head);
+
+        if (!drive.children.length) {
+          var empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "这个文件夹是空的";
+          driveResult.appendChild(empty);
+        } else {
+          var list = document.createElement("div");
+          list.className = "list";
+          drive.children.forEach(function (child) { list.appendChild(makeDriveRow(child)); });
+          driveResult.appendChild(list);
+        }
+
+        if (drive.nextLink) {
+          var more = document.createElement("button");
+          more.type = "button";
+          more.className = "ghost more-btn";
+          more.textContent = "加载更多…";
+          more.addEventListener("click", function () {
+            if (drive.busy) return;
+            more.disabled = true;
+            more.textContent = "加载中…";
+            var cur = drive.stack[drive.stack.length - 1];
+            requestDriveList(cur.id, cur.name, true, drive.nextLink);
+          });
+          driveResult.appendChild(more);
+        }
+        driveResult.className = "result";
+      }
+
+      function makeDriveRow(child) {
+        var row = document.createElement("button");
+        row.type = "button";
+        row.className = "row";
+
+        var playable = !child.isFolder && (child.isVideo || child.isAudio || child.isImage);
+        var icon = document.createElement("span");
+        icon.className = "row-icon";
+        icon.textContent = child.isFolder ? "📁" : child.isVideo ? "🎬" : child.isAudio ? "🎵" : child.isImage ? "🖼️" : "📄";
+
+        var name = document.createElement("span");
+        name.className = "row-name";
+        name.textContent = child.name;
+
+        var meta = document.createElement("span");
+        meta.className = "row-meta";
+        meta.textContent = child.isFolder ? "" : formatSize(child.size);
+
+        row.appendChild(icon);
+        row.appendChild(name);
+        row.appendChild(meta);
+
+        if (child.isFolder) {
+          row.addEventListener("click", function () {
+            if (drive.busy) return;
+            drive.stack.push({ id: child.id, name: child.name });
+            requestDriveList(child.id, child.name, false);
+          });
+        } else if (playable) {
+          var play = document.createElement("span");
+          play.className = "row-play";
+          play.textContent = "▶";
+          row.appendChild(play);
+          row.addEventListener("click", function () {
+            if (drive.busy) return;
+            setDriveBusy(true);
+            setDriveStatus("正在获取播放地址…", "loading");
+            state.pendingPlaySource = "drive";
+            iina.postMessage("drivePlay", { remote: drive.active, itemId: child.id, name: child.name });
+          });
+        } else {
+          row.classList.add("row-static");
+          row.title = "这个文件类型无法在播放器中直接播放";
+        }
+        return row;
+      }
+
+      function setDriveLoginStatus(message, authUrl) {
+        driveStatus.className = "status loading";
+        driveStatus.innerHTML = "";
+        var sp = document.createElement("span");
+        sp.className = "spinner";
+        driveStatus.appendChild(sp);
+        var span = document.createElement("span");
+        span.className = "status-text";
+        span.textContent = message || "正在登录…";
+        driveStatus.appendChild(span);
+        if (authUrl) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "ghost tiny";
+          b.textContent = "打开登录页";
+          b.addEventListener("click", function () { iina.postMessage("openExternal", { url: authUrl }); });
+          driveStatus.appendChild(b);
+        }
+      }
+
+      function startDriveLogin() {
+        if (drive.login.running) return;
+        drive.login = { running: true, message: "正在启动 OneDrive 登录…", authUrl: "" };
+        setDriveLoginStatus(drive.login.message, "");
+        iina.postMessage("driveLogin", {});
+      }
+
+      function renderLoginPrompt() {
+        clearDriveResult();
+        var card = document.createElement("div");
+        card.className = "card login-card";
+
+        var icon = document.createElement("div");
+        icon.className = "file-icon";
+        icon.textContent = "☁";
+
+        var info = document.createElement("div");
+        info.className = "file-info";
+        var name = document.createElement("div");
+        name.className = "file-name";
+        name.textContent = "登录你的 OneDrive";
+        var meta = document.createElement("div");
+        meta.className = "file-meta";
+        meta.textContent = "点击右侧按钮，在浏览器中登录 Microsoft 账号并授权。登录凭据由 rclone 保存在本机，插件不会接触你的密码。";
+        info.appendChild(name);
+        info.appendChild(meta);
+
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "primary";
+        btn.textContent = drive.login.running ? "正在登录…" : "登录 OneDrive";
+        btn.disabled = drive.login.running;
+        btn.addEventListener("click", startDriveLogin);
+
+        card.appendChild(icon);
+        card.appendChild(info);
+        card.appendChild(btn);
+        driveResult.appendChild(card);
+        driveResult.className = "result";
+      }
+
+      function renderRcloneMissing() {
+        clearDriveResult();
+        var card = document.createElement("div");
+        card.className = "card login-card";
+
+        var icon = document.createElement("div");
+        icon.className = "file-icon";
+        icon.textContent = "🧩";
+
+        var info = document.createElement("div");
+        info.className = "file-info";
+        var name = document.createElement("div");
+        name.className = "file-name";
+        name.textContent = "需要先安装 rclone";
+        var meta = document.createElement("div");
+        meta.className = "file-meta";
+        meta.textContent = "登录 OneDrive 账号和刷新登录凭据都通过 rclone 完成。";
+        var steps = document.createElement("ol");
+        steps.className = "steps";
+        var li1 = document.createElement("li");
+        li1.innerHTML = "在终端安装 rclone：<code>brew install rclone</code>";
+        var li2 = document.createElement("li");
+        li2.textContent = "回到这里点击右侧“重新检测”即可登录 OneDrive。";
+        steps.appendChild(li1);
+        steps.appendChild(li2);
+        info.appendChild(name);
+        info.appendChild(meta);
+        info.appendChild(steps);
+
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "primary";
+        btn.textContent = "重新检测";
+        btn.addEventListener("click", function () { requestDriveInit(); });
+
+        card.appendChild(icon);
+        card.appendChild(info);
+        card.appendChild(btn);
+        driveResult.appendChild(card);
+        driveResult.className = "result";
+      }
+
+      accountSelect.addEventListener("change", function () {
+        if (drive.busy) return;
+        drive.login = { running: false, message: "", authUrl: "" };
+        requestDriveInit(accountSelect.value);
+      });
+      $("refresh-btn").addEventListener("click", function () {
+        if (drive.busy) return;
+        var cur = drive.stack[drive.stack.length - 1] || { id: null, name: "我的 OneDrive" };
+        requestDriveList(cur.id, cur.name, false);
+      });
+      $("add-account-btn").addEventListener("click", function () { startDriveLogin(); });
+
+      iina.onMessage("driveInfo", function (info) {
+        setDriveBusy(false);
+        if (!info || !info.ok) {
+          drive.rcloneFound = null;
+          clearDriveResult();
+          setDriveStatus((info && info.error) || "读取 OneDrive 账号失败", "error");
+          return;
+        }
+        drive.rcloneFound = !!info.rcloneFound;
+        drive.accounts = info.accounts || [];
+        drive.active = info.active || null;
+        drive.ownerName = info.ownerName || "";
+        drive.quota = info.quota || null;
+        renderAccountBar();
+        if (!drive.rcloneFound) {
+          setDriveStatus("", null);
+          renderRcloneMissing();
+          return;
+        }
+        if (!drive.accounts.length) {
+          setDriveStatus("", null);
+          renderLoginPrompt();
+          return;
+        }
+        drive.stack = [{ id: null, name: "我的 OneDrive" }];
+        drive.lastGoodStack = drive.stack.slice();
+        drive.children = [];
+        drive.nextLink = null;
+        requestDriveList(null, "我的 OneDrive", false);
+      });
+
+      iina.onMessage("driveFolder", function (data) {
+        setDriveBusy(false);
+        if (!data || !data.ok) {
+          if (!data || !data.append) {
+            drive.stack = drive.lastGoodStack.slice();
+            renderDriveFolder();
+          }
+          setDriveStatus((data && data.error) || "加载文件夹失败", "error");
+          return;
+        }
+        setDriveStatus("", null);
+        if (data.append) {
+          drive.children = drive.children.concat(data.children || []);
+        } else {
+          drive.children = data.children || [];
+          drive.lastGoodStack = drive.stack.slice();
+        }
+        drive.nextLink = data.nextLink || null;
+        var keepScroll = data.append ? driveResult.scrollTop : 0;
+        renderDriveFolder();
+        if (data.append) driveResult.scrollTop = keepScroll;
+      });
+
+      iina.onMessage("loginStatus", function (p) {
+        if (!drive.login.running) return;
+        drive.login.message = (p && p.message) || "";
+        if (p && p.authUrl) drive.login.authUrl = p.authUrl;
+        setDriveLoginStatus(drive.login.message, drive.login.authUrl);
+      });
+
+      iina.onMessage("loginDone", function (res) {
+        drive.login.running = false;
+        drive.login.authUrl = "";
+        if (res && res.ok) {
+          setDriveStatus("登录成功，正在加载网盘内容…", "ok");
+          requestDriveInit(res.remote);
+        } else {
+          if (!drive.accounts.length) renderLoginPrompt();
+          setDriveStatus((res && res.error) || "登录失败", "error");
+        }
+      });
+
+      /* ============================== 分享链接 ============================== */
+
+      var share = { busy: false, folder: null, history: [] };
+      var shareForm = $("link-form");
+      var linkInput = $("link-input");
+      var openBtn = $("open-btn");
+      var shareStatus = $("share-status");
+      var shareResult = $("share-result");
+
+      function setShareBusy(b) { share.busy = b; openBtn.disabled = b; }
+      function setShareStatus(text, kind) { setStatusEl(shareStatus, text, kind); }
+      function clearShareResult() { shareResult.innerHTML = ""; shareResult.className = "result hidden"; }
+
+      function requestResolve() {
+        if (share.busy) return;
+        var raw = linkInput.value.trim();
+        if (!raw) {
+          setShareStatus("请粘贴一个 OneDrive 分享链接", "error");
+          linkInput.focus();
+          return;
+        }
+        share.folder = null;
+        share.history = [];
+        clearShareResult();
+        setShareBusy(true);
+        setShareStatus("正在解析链接…", "loading");
+        iina.postMessage("resolve", { url: raw });
+      }
+      shareForm.addEventListener("submit", function (e) { e.preventDefault(); requestResolve(); });
+
+      function showShareFile(item) {
+        clearShareResult();
+        var card = document.createElement("div");
+        card.className = "card";
+
+        var icon = document.createElement("div");
+        icon.className = "file-icon";
+        icon.textContent = "🎬";
+
+        var info = document.createElement("div");
+        info.className = "file-info";
+        var name = document.createElement("div");
+        name.className = "file-name";
+        name.textContent = item.name || "OneDrive 文件";
+        var meta = document.createElement("div");
+        meta.className = "file-meta";
+        var bits = [];
+        if (item.size) bits.push(formatSize(item.size));
+        if (item.experimental) bits.push("SharePoint 商业版直链（实验性）");
+        meta.textContent = bits.length ? bits.join(" · ") : "OneDrive 分享文件";
+        info.appendChild(name);
+        info.appendChild(meta);
+
+        var play = document.createElement("button");
+        play.type = "button";
+        play.className = "primary play-btn";
+        play.textContent = "▶ 播放";
+        play.addEventListener("click", function () {
+          if (share.busy) return;
+          setShareBusy(true);
+          setShareStatus("正在打开播放器…", "loading");
+          state.pendingPlaySource = "share";
+          if (item.playUrl) {
+            iina.postMessage("playUrl", { url: item.playUrl, name: item.name || "" });
+          } else {
+            iina.postMessage("playItem", { driveId: item.driveId, itemId: item.id, name: item.name || "" });
+          }
+        });
+
+        card.appendChild(icon);
+        card.appendChild(info);
+        card.appendChild(play);
+        shareResult.appendChild(card);
+
+        if (item.experimental) {
+          var note = document.createElement("p");
+          note.className = "note";
+          note.textContent = "OneDrive 商业版 / SharePoint 链接为实验性支持（通过直链下载播放）。如果无法播放，请改用个人版 OneDrive 的“任何拥有链接的人都可以查看”分享链接。";
+          shareResult.appendChild(note);
+        }
+        shareResult.className = "result";
+      }
+
+      function renderShareFolder() {
+        clearShareResult();
+        var f = share.folder;
+        if (!f) return;
+
+        var head = document.createElement("div");
+        head.className = "folder-head";
+        var h2 = document.createElement("h2");
+        h2.textContent = "📁 " + f.name;
+        var back = document.createElement("button");
+        back.type = "button";
+        back.className = "ghost";
+        back.textContent = share.history.length ? "← 返回上级" : "← 换个链接";
+        back.addEventListener("click", function () {
+          if (share.busy) return;
+          setShareStatus("", null);
+          if (share.history.length) {
+            share.folder = share.history.pop();
+            renderShareFolder();
+          } else {
+            share.folder = null;
+            clearShareResult();
+            linkInput.focus();
+            linkInput.select();
+          }
+        });
+        head.appendChild(h2);
+        head.appendChild(back);
+        shareResult.appendChild(head);
+
+        if (!f.children.length) {
+          var empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "这个文件夹里没有文件";
+          shareResult.appendChild(empty);
+        } else {
+          var list = document.createElement("div");
+          list.className = "list";
+          f.children.forEach(function (child) { list.appendChild(makeShareRow(child, f)); });
+          shareResult.appendChild(list);
+        }
+
+        if (f.nextLink) {
+          var more = document.createElement("button");
+          more.type = "button";
+          more.className = "ghost more-btn";
+          more.textContent = "加载更多…";
+          more.addEventListener("click", function () {
+            if (share.busy) return;
+            more.disabled = true;
+            more.textContent = "加载中…";
+            setShareBusy(true);
+            iina.postMessage("listFolder", {
+              driveId: f.driveId,
+              itemId: f.itemId,
+              nextLink: f.nextLink,
+              name: f.name,
+              append: true
+            });
+          });
+          shareResult.appendChild(more);
+        }
+        shareResult.className = "result";
+      }
+
+      function makeShareRow(child, f) {
+        var row = document.createElement("button");
+        row.type = "button";
+        row.className = "row";
+
+        var icon = document.createElement("span");
+        icon.className = "row-icon";
+        icon.textContent = child.isFolder ? "📁" : child.isVideo ? "🎬" : "📄";
+
+        var name = document.createElement("span");
+        name.className = "row-name";
+        name.textContent = child.name;
+
+        var meta = document.createElement("span");
+        meta.className = "row-meta";
+        meta.textContent = child.isFolder ? "" : formatSize(child.size);
+
+        row.appendChild(icon);
+        row.appendChild(name);
+        row.appendChild(meta);
+
+        if (child.isFolder) {
+          row.addEventListener("click", function () {
+            if (share.busy) return;
+            share.history.push(f);
+            setShareBusy(true);
+            setShareStatus("正在打开文件夹…", "loading");
+            iina.postMessage("listFolder", {
+              driveId: f.driveId,
+              itemId: child.id,
+              name: child.name,
+              append: false
+            });
+          });
+        } else {
+          var play = document.createElement("span");
+          play.className = "row-play";
+          play.textContent = "▶";
+          row.appendChild(play);
+          row.addEventListener("click", function () {
+            if (share.busy) return;
+            setShareBusy(true);
+            setShareStatus("正在打开播放器…", "loading");
+            state.pendingPlaySource = "share";
+            iina.postMessage("playItem", {
+              driveId: f.driveId,
+              itemId: child.id,
+              name: child.name
+            });
+          });
+        }
+        return row;
+      }
+
+      iina.onMessage("resolved", function (data) {
+        setShareBusy(false);
+        if (!data || !data.ok) {
+          setShareStatus((data && data.error) || "解析失败", "error");
+          return;
+        }
+        setShareStatus("", null);
+        if (data.kind === "file") {
+          showShareFile({ id: data.id, driveId: data.driveId, name: data.name, size: data.size });
+        } else if (data.kind === "folder") {
+          share.history = [];
+          share.folder = {
+            driveId: data.driveId,
+            itemId: data.id,
+            name: data.name || "OneDrive 文件夹",
+            children: data.children || [],
+            nextLink: data.nextLink || null
+          };
+          renderShareFolder();
+        } else if (data.kind === "direct") {
+          showShareFile({ name: data.name || "", playUrl: data.playUrl, experimental: !!data.experimental });
+        }
+      });
+
+      iina.onMessage("folder", function (data) {
+        setShareBusy(false);
+        if (!share.folder) return;
+        if (!data || !data.ok) {
+          if (data && !data.append && share.history.length) share.history.pop();
+          setShareStatus((data && data.error) || "加载文件夹失败", "error");
+          return;
+        }
+        setShareStatus("", null);
+        if (data.append) {
+          share.folder.children = share.folder.children.concat(data.children || []);
+        } else {
+          share.folder = {
+            driveId: data.driveId,
+            itemId: data.itemId,
+            name: data.name || "OneDrive 文件夹",
+            children: data.children || [],
+            nextLink: data.nextLink || null
+          };
+        }
+        share.folder.nextLink = data.nextLink || null;
+        renderShareFolder();
+      });
+
+      /* --------------------------- play feedback routing --------------------------- */
+
+      iina.onMessage("played", function (data) {
+        var source = state.pendingPlaySource || "share";
+        state.pendingPlaySource = null;
+        if (source === "drive") {
+          setDriveBusy(false);
+          if (data && data.ok) {
+            setDriveStatus("已在新窗口开始播放：" + (data.name || "OneDrive 视频"), "ok");
+          } else {
+            setDriveStatus("播放失败：" + ((data && data.error) || "未知错误"), "error");
+          }
+        } else {
+          setShareBusy(false);
+          if (data && data.ok) {
+            setShareStatus("已在新窗口开始播放：" + (data.name || "OneDrive 视频"), "ok");
+          } else {
+            setShareStatus("打开播放器失败：" + ((data && data.error) || "未知错误"), "error");
+          }
+        }
+      });
+
+      /* --------------------------------- start --------------------------------- */
+
+      switchTab("drive");
+      iina.postMessage("driveInit", {});
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "OneDrive Stream",
+  "identifier": "com.onedrive-stream.iina",
+  "version": "1.1.0",
+  "description": "在 IINA 中浏览你的 OneDrive 网盘并直接流式播放影片（可登录账号、可点选文件、支持拖动进度），也支持 OneDrive 分享链接。",
+  "author": {
+    "name": "OneDrive Stream"
+  },
+  "entry": "src/main.js",
+  "globalEntry": "src/global.js",
+  "permissions": [
+    "show-osd",
+    "show-alert",
+    "network-request",
+    "file-system"
+  ],
+  "allowedDomains": [
+    "api-badgerp.svc.ms",
+    "my.microsoftpersonalcontent.com",
+    "graph.microsoft.com"
+  ]
+}
